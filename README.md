@@ -4,6 +4,54 @@ A local-first platform for running your team: profiles, 1:1s, goals, wins/feedba
 
 Everything is stored on your machine in `data/manager.db` (SQLite). The only dependency is Express; the database comes built into Node.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
+  <img src="docs/screenshots/dashboard.png" alt="Manager Hub dashboard with alerts and upcoming 1:1s">
+</picture>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/team-kpis.png"><img src="docs/screenshots/team-kpis.png" alt="Team KPI tiles and charts"></a>
+      <br><b>Team KPIs</b>: mood, wins, 1:1 cadence, recognition and goal health
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/one-on-ones.png"><img src="docs/screenshots/one-on-ones.png" alt="1:1 page with agenda, action items and history"></a>
+      <br><b>1:1s</b>: shared agenda, action items, mood and private notes
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/reviews.png"><img src="docs/screenshots/reviews.png" alt="9-box grid with review progress"></a>
+      <br><b>9-box reviews</b>: drag-and-drop placement and review stage tracking
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/promotion.png"><img src="docs/screenshots/promotion.png" alt="Promotion readiness by category"></a>
+      <br><b>Promotions</b>: readiness by category and a promo packet generator
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/profile.png"><img src="docs/screenshots/profile.png" alt="Team member profile"></a>
+      <br><b>Profiles</b>: career plans, working-style ratings and retention
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/work.png"><img src="docs/screenshots/work.png" alt="Kanban board with team capacity"></a>
+      <br><b>Work tracker</b>: kanban board with capacity per person
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>What your report sees</b> (the share page, where they can add topics and tick off their own action items)</summary>
+<br>
+<img src="docs/screenshots/share-page.png" alt="Share page with agenda, action items and goals">
+</details>
+
+<sub>All screenshots use the fictional demo team from <code>npm run demo:seed</code>.</sub>
+
 ## Quick start
 
 ```bash
