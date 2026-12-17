@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: manager-hub:latest
+    container_name: manager-hub
+    restart: unless-stopped
+    ports:
+      # Published on the host's loopback only: not reachable from your network.
+      # Share externally with ngrok on the host:  ngrok http 3000  (or npm run share)
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Host traffic reaches the container via Docker's bridge gateway (a private IP),
+      # so trust it as "this machine" for X-Forwarded-* (ngrok) and first-time setup.
+      TRUST_PROXY: "loopback,uniquelocal"
+      # Detect an ngrok agent running on the host (Docker Desktop)
+      NGROK_API_URL: "http://host.docker.internal:4040"
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups

@@ -1,0 +1,114 @@
+# Manager Hub
+
+A local-first platform for running your team: profiles, 1:1s, goals, wins/feedback, 9-box performance reviews, promotion checklists, and a work tracker.
+
+Everything is stored on your machine in `data/manager.db` (SQLite). The only dependency is Express; the database comes built into Node.
+
+## Quick start
+
+```bash
+npm install
+npm start            # http://localhost:3000
+```
+
+1. Open http://localhost:3000 **on this computer** and create a password. For safety, first-time setup is refused over ngrok.
+2. **Level framework:** review the starter Offensive Security ladder (OS1–OS4) and adjust it to your company's. The "Paste list" button accepts `Category: expectation` lines.
+3. **Team:** add your direct reports.
+4. For promotion candidates, open the **Promotion** tab and set the target level (e.g. L4 Senior).
+
+Requires Node 22.13+. Use `npm run dev` to auto-restart on code changes.
+
+## Running with Docker
+
+```bash
+docker compose up -d --build     # http://localhost:3000
+docker compose logs -f           # view logs
+docker compose down              # stop (data is kept)
+```
+
+- The port is published on `127.0.0.1:3000` only, so the app is not reachable from your network.
+- Data lives in `./data` and backups in `./backups` on your Mac (bind-mounted), so rebuilding or removing the container never loses data.
+- After changing code, rebuild with `docker compose up -d --build`.
+- Maintenance commands run inside the container:
+  ```bash
+  docker compose exec app npm run backup           # -> ./backups
+  docker compose exec app npm run reset-password
+  ```
+- ngrok runs on your Mac, not in the container: `npm run share`, or simply `ngrok http 3000`. The app detects the tunnel through `host.docker.internal:4040`.
+
+## Demo data (for QA)
+
+```bash
+npm run demo:seed       # or: docker compose exec app npm run demo:seed
+npm run demo:remove     # deletes everything the seed created; your real data is untouched
+```
+
+Adds three fictional teammates marked "(demo)": Maya (strong Senior candidate), Jordan (early Senior candidate, medium flight risk) and Sam (new hire, high flight risk, not yet placed on the 9-box), plus 1:1 history, goals, wins, a review cycle, promo checklists, work items and a share link for Maya.
+
+## Career frameworks
+
+New installs start with the Offensive Security ladder (OS1 Engineer → OS2 Senior → OS3 Lead → OS4 Principal), defined in `server/frameworks.js`. Each level's expectations are its promotion checklist, grouped into Technical depth, Execution & delivery, Reporting & communication, Leadership & influence, Impact & risk reduction, and Ethics & operational safety. To add a framework to an existing database (existing levels and checklists are untouched; titles that already exist are skipped):
+
+```bash
+npm run framework -- offsec      # in Docker: docker compose exec app npm run framework -- offsec
+```
+
+Everything stays editable on the Level framework page.
+
+## Modules
+
+| Module | What it does |
+|---|---|
+| Dashboard | **Team KPIs** (4/12/26-week range): KPI tiles with trend sparklines (team mood, 1:1 cadence kept, wins logged, goals on track) and charts for mood trend, wins per week, 1:1 cadence by person, days since recognition, promotion readiness, goal health, competency heatmap and workload vs capacity, each with hover tooltips and a table view. Plus "Needs attention" alerts (overdue 1:1s, recognition gaps, low mood, flight risk, overdue actions, review deadlines), upcoming 1:1s, team-at-a-glance, birthdays and work anniversaries |
+| Team / profiles | Level, tenure, time at level, 10 working-style competencies rated 1–5 (click the dots), working preferences, career aspirations, skills, personal context, flight risk (private) |
+| 1:1s | Running agenda (you **and** your report can add topics), action items with owners and due dates, templates (weekly, career, performance, onboarding, skip-level), mood tracking, shared vs 🔒 private notes |
+| Goals | Team and individual goals, individual goals linked to team goals, delivery vs development, periods, check-ins with history |
+| Wins & feedback | Running brag doc per person: wins, praise, constructive, peer and stakeholder feedback, and public recognition tracking |
+| Performance (9-box) | Review cycles, drag-and-drop 9-box, stage tracking (self-review → delivered), rubric, suggested action per box, evidence pulled from the wins log, rating history per person |
+| Promotions | Checklist per target level (Not started / Developing / Demonstrating plus evidence), readiness % per category, **promo packet generator** (Markdown) |
+| Certificates | Per-person certifications (earned / in progress / planned / expired), credential ID and verify link, cost; dashboard warns 60 days before expiry |
+| Work | Kanban board, effort-based capacity view, promo-relevant ⭐ items that feed the packet |
+| Settings | ngrok status, share links, password change, JSON export, audit log |
+
+## Sharing over HTTPS with ngrok
+
+```bash
+brew install ngrok/ngrok/ngrok
+ngrok config add-authtoken <token>      # free account at ngrok.com
+
+npm start          # terminal 1
+npm run share      # terminal 2: prints the https URL
+```
+
+- The app detects the tunnel automatically, so share links on profiles and in Settings switch to the HTTPS URL.
+- For a stable URL, claim a free static domain in the ngrok dashboard and run `NGROK_DOMAIN=your-name.ngrok-free.app npm run share`.
+- Stop sharing with Ctrl+C.
+
+**Share links** (`/s/<token>`, one per person, created from their Overview tab) give a report a read-only page with:
+- open agenda topics (they can add topics)
+- their action items (they can tick off their own)
+- shared 1:1 notes and shared goals
+- optionally, promotion checklist status
+
+They **never** include private notes, private topics, flight risk, 9-box ratings, the wins log, or evidence notes. You can revoke or regenerate a link at any time.
+
+## Security notes
+
+- The server binds to `127.0.0.1` only. ngrok is the only way in from outside.
+- Password hashed with scrypt; HttpOnly, SameSite=Strict session cookies (Secure over HTTPS); login rate limiting; cross-origin write blocking; strict CSP.
+- Changes to people, ratings, promotion status and review cycles are recorded in an audit log.
+- Forgot your password? Run `npm run reset-password`, then set a new one at http://localhost:3000.
+- ⚠️ Check your company's policy on keeping performance data outside official HR systems.
+
+## Backups
+
+- `npm run backup`: consistent SQLite snapshot written to `backups/`
+- Settings → **Download JSON export**
+
+## Project layout
+
+```
+server/   index.js (app + routes), db.js (schema + starter levels), auth.js, crud.js, dashboard.js, share.js
+public/   index.html (manager app), share.html (report page), css/app.css, js/app.js (router), js/lib.js, js/views/*.js
+scripts/  share.js (ngrok), backup.js, reset-password.js
+```

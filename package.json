@@ -1,0 +1,23 @@
+{
+  "name": "manager-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first platform for engineering managers: team profiles, 1:1s, goals, 9-box reviews, promotions, wins and work.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "share": "node scripts/share.js",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.js",
+    "reset-password": "node --disable-warning=ExperimentalWarning scripts/reset-password.js",
+    "demo:seed": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "demo:remove": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js --remove",
+    "framework": "node --disable-warning=ExperimentalWarning scripts/add-framework.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}

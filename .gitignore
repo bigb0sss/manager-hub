@@ -1,0 +1,91 @@
+# Dependencies
+node_modules/
+
+# App data: performance notes, ratings, password hash, sessions, share tokens
+data/
+backups/
+*.[dD][bB]
+*.[dD][bB]-*
+*.[dD][bB].*
+*.sqlite*
+*.db3
+*-wal
+*-shm
+manager-hub-backup-*
+*.dump
+*.sql.gz
+
+# Exports and documents that could hold team data
+exports/
+*promo*packet*.md
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.doc
+*.docx
+*.pdf
+
+# Environment files (templates without values may be committed)
+.[eE][nN][vV]
+.[eE][nN][vV].*
+*.env
+.envrc
+!.env.example
+
+# Credentials and keys
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+.npmrc
+.netrc
+.git-credentials
+.aws/
+.ssh/
+.docker/
+secrets/
+.secrets*
+secrets.*
+credentials
+credentials.*
+*credentials*.json
+*service-account*.json
+client_secret*.json
+ngrok.yml
+ngrok.yaml
+docker-compose.override.*
+compose.override.*
+
+# Archives and backup copies (may contain any of the above)
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.bak
+*.backup
+
+# Logs, temp and local tool state
+*.log
+logs/
+tmp/
+*.tmp
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+.claude/
+CLAUDE.local.md
+
+# Internal design mockups
+/design/
