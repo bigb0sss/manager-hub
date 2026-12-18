@@ -1,5 +1,5 @@
 // Report-facing page (/s/<token>). Shows only data the manager chose to share.
-import { api, esc, bind, badge, progress, fmtDate, relDays, nl2br, LABELS, toast, today, daysBetween } from './lib.js';
+import { api, esc, initials, bind, badge, progress, fmtDate, relDays, nl2br, LABELS, toast, today, daysBetween } from './lib.js';
 
 const token = location.pathname.split('/').filter(Boolean)[1] || '';
 const base = `/api/share/${encodeURIComponent(token)}`;
@@ -13,6 +13,7 @@ async function render() {
     app.innerHTML = `<div class="card share-error"><h1>Link unavailable</h1><p class="muted">${esc(e.message)}</p></div>`;
     return;
   }
+  app.className = `share person-scope ${d.person.color || ''}`;
   const first = d.person.name.split(' ')[0];
   document.title = `${d.person.name}: 1:1 space`;
   const mine = d.goals.filter((g) => g.person_id);
@@ -20,7 +21,7 @@ async function render() {
   const openActions = d.actions.filter((a) => !a.done);
   const doneActions = d.actions.filter((a) => a.done);
 
-  const goalHtml = (g) => `<article class="goal">
+  const goalHtml = (g) => `<article class="goal ${g.person_id ? 'who-surface' : 'team-goal'}">
     <div class="goal-head"><div><h3>${esc(g.title)}</h3>
       <div class="goal-meta">${badge(LABELS.goalStatus[g.status] || g.status, LABELS.goalTone[g.status])}${g.period ? badge(g.period) : ''}${g.due_date ? ` <span class="muted small">due ${fmtDate(g.due_date)}</span>` : ''}</div></div></div>
     <div class="goal-progress">${progress(g.progress)}<b>${g.progress || 0}%</b></div>
@@ -44,8 +45,9 @@ async function render() {
   app.innerHTML = `
     <header class="share-head">
       <div class="brand"><span class="logo">M</span> 1:1 space</div>
-      <h1>Hi ${esc(first)} 👋</h1>
-      <p class="muted">This is our shared space for 1:1s. Add topics any time and I'll see them before we meet.</p>
+      <div class="share-hello who-surface"><span class="avatar lg" aria-hidden="true">${esc(initials(d.person.name))}</span>
+        <div><h1>Hi ${esc(first)} 👋</h1>
+          <p class="muted">This is our shared space for 1:1s. Add topics any time and I'll see them before we meet.</p></div></div>
     </header>
 
     <div class="grid-2">

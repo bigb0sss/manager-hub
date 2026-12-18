@@ -1,4 +1,4 @@
-import { list, post, put, del, esc, bind, formModal, badge, progress, fmtDate, today, store, empty, LABELS, opts, currentQuarter, nl2br, toast } from '../lib.js';
+import { list, post, put, del, esc, bind, formModal, badge, progress, fmtDate, today, store, empty, LABELS, opts, currentQuarter, nl2br, toast, initials, personColors, personTag } from '../lib.js';
 
 function goalFields(goals, { fixedPerson }) {
   const teamGoals = goals.filter((g) => !g.person_id);
@@ -34,6 +34,7 @@ export function openGoalModal({ goal, goals, personId, onSaved }) {
 function openUpdateModal(goal, onSaved) {
   formModal({
     title: `Check-in: ${goal.title}`,
+    personId: goal.person_id || null,
     wide: false,
     fields: [
       { name: 'progress', label: 'Progress %', type: 'number', min: 0, max: 100 },
@@ -55,7 +56,7 @@ function goalCard(g, ctx) {
   const children = ctx.goals.filter((x) => x.parent_id === g.id);
   const updates = ctx.updates.filter((u) => u.goal_id === g.id);
   const tone = g.status === 'done' ? 'good' : LABELS.goalTone[g.status] === 'bad' ? 'bad' : LABELS.goalTone[g.status] === 'warn' ? 'warn' : '';
-  return `<article class="goal">
+  return `<article class="goal ${g.person_id ? `who-surface ${ctx.colors.get(g.person_id) || ''}` : ''}">
     <div class="goal-head">
       <div>
         <h3>${esc(g.title)}</h3>
@@ -71,7 +72,7 @@ function goalCard(g, ctx) {
     <div class="goal-progress">${progress(g.progress, tone)}<b>${g.progress || 0}%</b></div>
     ${g.description ? `<div class="notes small">${nl2br(g.description)}</div>` : ''}
     ${parent ? `<div class="small muted">↳ Supports team goal: <b>${esc(parent.title)}</b></div>` : ''}
-    ${children.length ? `<div class="small muted">Supported by: ${children.map((c) => `${esc(ctx.name(c.person_id))} (${c.progress || 0}%)`).join(', ')}</div>` : ''}
+    ${children.length ? `<div class="small muted">Supported by: ${children.map((c) => `${c.person_id ? personTag(ctx.name(c.person_id), ctx.colors.get(c.person_id)) : 'Team'} (${c.progress || 0}%)`).join(', ')}</div>` : ''}
     ${updates.length ? `<details class="small"><summary>${updates.length} check-in${updates.length > 1 ? 's' : ''}</summary><ul class="plain">${updates.map((u) =>
       `<li><b>${fmtDate(u.date)}</b> · ${u.progress ?? '—'}% · ${esc(LABELS.goalStatus[u.status] || '')}${u.note ? ` · ${esc(u.note)}` : ''}</li>`).join('')}</ul></details>` : ''}
   </article>`;
@@ -80,7 +81,7 @@ function goalCard(g, ctx) {
 async function loadCtx() {
   await store.load();
   const [goals, updates] = await Promise.all([list('goals'), list('goal_updates')]);
-  return { goals, updates, name: (id) => (id ? (store.people.find((p) => p.id === id) || {}).name || '?' : 'Team') };
+  return { goals, updates, colors: personColors(), name: (id) => (id ? (store.people.find((p) => p.id === id) || {}).name || '?' : 'Team') };
 }
 
 /** Goals for a single person (person tab). */
@@ -133,8 +134,8 @@ export default async function page(root) {
       </section>
       ${people.map((p) => {
         const gs = ctx.goals.filter((g) => g.person_id === p.id && inPeriod(g));
-        return `<section class="card">
-          <h2><a href="#/people/${p.id}/goals">${esc(p.name)}</a> <span class="muted small">${gs.length} goal${gs.length === 1 ? '' : 's'}</span></h2>
+        return `<section class="card person-group ${ctx.colors.get(p.id)}">
+          <h2><span class="avatar sm" aria-hidden="true">${esc(initials(p.name))}</span><a href="#/people/${p.id}/goals">${esc(p.name)}</a> <span class="muted small">${gs.length} goal${gs.length === 1 ? '' : 's'}</span></h2>
           ${gs.length ? gs.map((g) => goalCard(g, ctx)).join('') : '<p class="muted">No goals for this period.</p>'}
         </section>`;
       }).join('')}`;

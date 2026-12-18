@@ -1,4 +1,4 @@
-import { esc, store, bind, formModal, post, badge, duration, LABELS, empty, initials, peopleChanged } from '../lib.js';
+import { esc, store, bind, formModal, post, badge, duration, LABELS, empty, initials, peopleChanged, personColors } from '../lib.js';
 import { personFields } from './person.js';
 
 export default async function render(root) {
@@ -6,6 +6,7 @@ export default async function render(root) {
   const showArchived = root.dataset.archived === '1';
   const people = store.people.filter((p) => showArchived || !p.archived);
 
+  const colors = personColors();
   root.innerHTML = `
     <header class="page-head">
       <div><h1>Team</h1><p class="muted">${store.active().length} direct report${store.active().length === 1 ? '' : 's'}</p></div>
@@ -15,7 +16,7 @@ export default async function render(root) {
       </div>
     </header>
     ${people.length ? `<div class="people-grid">${people.map((p) => `
-      <a class="card person-card ${p.archived ? 'archived' : ''}" href="#/people/${p.id}">
+      <a class="card person-card who-surface ${colors.get(p.id)} ${p.archived ? 'archived' : ''}" href="#/people/${p.id}">
         <div class="person-card-head">
           <span class="avatar">${esc(initials(p.name))}</span>
           <div><h3>${esc(p.name)}</h3><div class="muted">${esc(p.title || '')}</div></div>

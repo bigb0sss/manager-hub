@@ -4,14 +4,12 @@
  * for active (non-archived) people over a window of N weeks ending this week.
  */
 const { db } = require('./db');
-const { localDate } = require('./dashboard');
+const { localDate, CAPACITY, RECOGNITION_GAP_DAYS } = require('./dashboard');
 
 const toUTC = (s) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const addDays = (s, n) => new Date(toUTC(s) + n * 864e5).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((toUTC(b) - toUTC(a)) / 864e5);
 const POSITIVE = ['win', 'praise', 'peer', 'stakeholder'];
-const CAPACITY = 10;
-const RECOGNITION_TARGET = 42;
 const COMPETENCY_KEYS = ['communication', 'delivery', 'technical', 'problem_solving', 'quality', 'ownership',
   'collaboration', 'initiative', 'adaptability', 'mentoring'];
 
@@ -76,7 +74,8 @@ function buildKpis(weeks = 12) {
   const qFirst = db.prepare('SELECT MIN(date) AS d FROM one_on_ones WHERE person_id = ?');
   const adherence = people.map((p) => {
     const cadence = p.one_on_one_cadence_days || 7;
-    const trackedSince = qFirst.get(p.id).d || String(p.created_at || today).slice(0, 10);
+    // created_at is stored in UTC; count from the local day it falls on.
+    const trackedSince = qFirst.get(p.id).d || (p.created_at ? localDate(new Date(`${p.created_at.replace(' ', 'T')}Z`)) : today);
     const startedInWindow = trackedSince > from ? trackedSince : from;
     const days = Math.max(1, daysBetween(startedInWindow, today) + 1);
     const expected = Math.max(1, Math.ceil(days / cadence));
@@ -126,7 +125,7 @@ function buildKpis(weeks = 12) {
 
   return {
     today, weeks, window_from: from, window_days: windowDays,
-    constants: { capacity: CAPACITY, recognition_target: RECOGNITION_TARGET },
+    constants: { capacity: CAPACITY, recognition_target: RECOGNITION_GAP_DAYS },
     headline: {
       mood: { value: moodNow, previous: moodPrev },
       adherence: { value: expectedTotal ? Math.round((heldTotal / expectedTotal) * 100) : null, held: heldTotal, expected: expectedTotal },

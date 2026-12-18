@@ -1,4 +1,4 @@
-import { get, list, post, put, del, esc, bind, formModal, badge, fmtDate, relDays, today, nl2br, empty, MOODS, store, confirmDialog, toast, daysBetween, addDays, initials } from '../lib.js';
+import { get, list, post, put, del, esc, bind, formModal, badge, fmtDate, relDays, today, nl2br, empty, MOODS, store, confirmDialog, toast, daysBetween, addDays, initials, personColors, personTag } from '../lib.js';
 
 export const TEMPLATES = {
   weekly: ['Weekly check-in', 'Wins since last time:\n\nBlockers / where I can help:\n\nPriorities for this week:\n\nFeedback (both ways):\n'],
@@ -53,7 +53,7 @@ function logModal(personId, existing, openTopics, onSaved) {
 
 /** Full 1:1 workspace for one person: agenda, action items, history. */
 export async function oneOnOnePanel(el, personId) {
-  const state = { showDone: false };
+  const state = { showDone: false, showDoneTopics: false };
 
   async function render() {
     const [person, meetings, topics, actions] = await Promise.all([
@@ -63,6 +63,8 @@ export async function oneOnOnePanel(el, personId) {
       list('action_items', { person_id: personId }),
     ]);
     const openTopics = topics.filter((t) => !t.discussed);
+    const doneTopics = topics.filter((t) => t.discussed);
+    const meetingDate = new Map(meetings.map((m) => [m.id, m.date]));
     const openActions = actions.filter((a) => !a.done);
     const doneActions = actions.filter((a) => a.done);
     const last = meetings[0];
@@ -78,16 +80,15 @@ export async function oneOnOnePanel(el, personId) {
       <div class="grid-2">
         <section class="card">
           <h2>Next 1:1 agenda</h2>
-          ${openTopics.length ? `<ul class="checklist">${openTopics.map((t) => `
-            <li><label><input type="checkbox" data-change="topicDone" data-id="${t.id}"> <span>${esc(t.text)}</span></label>
-            ${t.added_by === 'them' ? badge('from them', 'info') : ''}${t.private ? '<span title="Private: hidden from share page">🔒</span>' : ''}
-            <button class="icon-btn" data-act="delTopic" data-id="${t.id}" title="Delete">✕</button></li>`).join('')}</ul>`
+          ${openTopics.length ? `<ul class="checklist">${openTopics.map((t) => topicRow(t)).join('')}</ul>`
             : '<p class="muted">No open topics. Add things to discuss as they come up.</p>'}
           <form class="inline-form" data-submit="addTopic">
             <input name="text" placeholder="Add a topic…" required>
             <label class="check small" title="Private topics are hidden from the share page"><input type="checkbox" name="private"> 🔒</label>
             <button class="btn">Add</button>
           </form>
+          ${doneTopics.length ? `<button class="link small" data-act="toggleDoneTopics">${state.showDoneTopics ? 'Hide' : 'Show'} ${doneTopics.length} completed</button>
+            ${state.showDoneTopics ? `<ul class="checklist done">${doneTopics.map((t) => topicRow(t, meetingDate.get(t.one_on_one_id))).join('')}</ul>` : ''}` : ''}
         </section>
         <section class="card">
           <h2>Action items</h2>
@@ -105,7 +106,7 @@ export async function oneOnOnePanel(el, personId) {
       <section class="card">
         <h2>History</h2>
         ${meetings.length ? meetings.map((m) => {
-          const discussed = topics.filter((t) => t.one_on_one_id === m.id);
+          const discussed = doneTopics.filter((t) => t.one_on_one_id === m.id);
           return `<article class="meeting">
             <header><b>${fmtDate(m.date)}</b> ${badge((TEMPLATES[m.template] || ['Notes'])[0])} ${m.mood ? `<span title="Mood ${m.mood}/5">${MOODS[m.mood]}</span>` : ''}
               <button class="link small right" data-act="editMeeting" data-id="${m.id}">Edit</button></header>
@@ -116,7 +117,14 @@ export async function oneOnOnePanel(el, personId) {
         }).join('') : empty('Your 1:1 history will show up here.')}
       </section>`;
 
-    el._data = { meetings, openTopics };
+    el._data = { meetings, topics, openTopics };
+  }
+
+  function topicRow(t, discussedOn) {
+    return `<li><label><input type="checkbox" data-change="topicDone" data-id="${t.id}" ${t.discussed ? 'checked' : ''}> <span>${esc(t.text)}</span></label>
+      ${t.added_by === 'them' ? badge('from them', 'info') : ''}${t.private ? '<span title="Private: hidden from share page">🔒</span>' : ''}
+      ${t.discussed && discussedOn ? badge(fmtDate(discussedOn), 'muted') : ''}
+      <button class="icon-btn" data-act="delTopic" data-id="${t.id}" title="Delete">✕</button></li>`;
   }
 
   function actionRow(a) {
@@ -134,8 +142,15 @@ export async function oneOnOnePanel(el, personId) {
       await post('/api/topics', { person_id: personId, text: form.elements.text.value.trim(), private: form.elements.private.checked ? 1 : 0 });
       render();
     },
-    topicDone: async (cb) => { await put(`/api/topics/${cb.dataset.id}`, { discussed: 1 }); render(); },
-    delTopic: async (b) => { await del(`/api/topics/${b.dataset.id}`); render(); },
+    topicDone: async (cb) => { await put(`/api/topics/${cb.dataset.id}`, { discussed: cb.checked ? 1 : 0 }); render(); },
+    delTopic: async (b) => {
+      // Completed topics are 1:1 history, so confirm before deleting one.
+      const topic = el._data.topics.find((t) => t.id === Number(b.dataset.id));
+      if (topic?.discussed && !(await confirmDialog('Delete this completed topic? It will also be removed from 1:1 history.'))) return;
+      await del(`/api/topics/${b.dataset.id}`);
+      render();
+    },
+    toggleDoneTopics: () => { state.showDoneTopics = !state.showDoneTopics; render(); },
     addAction: async (form) => {
       await post('/api/action_items', { person_id: personId, text: form.elements.text.value.trim(), owner: form.elements.owner.value, due_date: form.elements.due_date.value });
       render();
@@ -153,12 +168,13 @@ export default async function render(root) {
   await store.load();
   const d = await get('/api/dashboard');
   const all = await list('action_items', { done: 0 });
+  const colors = personColors();
   const byPerson = Object.fromEntries(d.team.map((p) => [p.id, p]));
 
   root.innerHTML = `
     <header class="page-head"><div><h1>1:1s</h1><p class="muted">Pick someone to prep or log a 1:1. Agendas carry over until discussed.</p></div></header>
     ${d.team.length ? `<div class="people-grid">${[...d.team].sort((a, b) => a.days_until_due - b.days_until_due).map((p) => `
-      <a class="card person-card" href="#/people/${p.id}/one-on-ones">
+      <a class="card person-card who-surface ${colors.get(p.id) || ''}" href="#/people/${p.id}/one-on-ones">
         <div class="person-card-head"><span class="avatar">${esc(initials(p.name))}</span>
           <div><h3>${esc(p.name)}</h3><div class="muted small">Last: ${p.last_1on1 ? relDays(p.last_1on1) : 'never'}</div></div></div>
         <div>${p.days_until_due < 0 ? badge(`${-p.days_until_due}d overdue`, 'bad') : badge(`Due ${relDays(p.next_1on1_due)}`, p.days_until_due <= 1 ? 'warn' : 'muted')}
@@ -170,8 +186,8 @@ export default async function render(root) {
       <h2>All open action items</h2>
       ${all.filter((a) => byPerson[a.person_id]).length ? `<div class="table-wrap"><table>
         <thead><tr><th>Action</th><th>Person</th><th>Owner</th><th>Due</th></tr></thead>
-        <tbody>${all.filter((a) => byPerson[a.person_id]).map((a) => `<tr>
-          <td>${esc(a.text)}</td><td><a href="#/people/${a.person_id}/one-on-ones">${esc(byPerson[a.person_id].name)}</a></td>
+        <tbody>${all.filter((a) => byPerson[a.person_id]).map((a) => `<tr class="who-row ${colors.get(a.person_id) || ''}">
+          <td>${esc(a.text)}</td><td><a href="#/people/${a.person_id}/one-on-ones">${personTag(byPerson[a.person_id].name)}</a></td>
           <td>${a.owner === 'me' ? 'Me' : 'Them'}</td>
           <td>${a.due_date ? badge(relDays(a.due_date), daysBetween(today(), a.due_date) < 0 ? 'bad' : 'muted') : '—'}</td></tr>`).join('')}</tbody>
       </table></div>` : empty('No open action items.')}

@@ -1,4 +1,4 @@
-import { get, list, post, put, esc, bind, modal, badge, progress, fmtDate, store, empty, LABELS, duration, copyText, download, toast, initials, peopleChanged } from '../lib.js';
+import { get, list, post, put, esc, bind, modal, badge, progress, fmtDate, store, empty, LABELS, duration, copyText, download, toast, initials, peopleChanged, personColors, personTag } from '../lib.js';
 
 const STATUS_ICON = { demonstrating: '✅', developing: '🟡', not_started: '⬜' };
 
@@ -184,12 +184,13 @@ export default async function page(root) {
   const others = people.filter((p) => !p.target_level_id);
   const data = await Promise.all(candidates.map((p) => loadPromo(p.id)));
 
+  const colors = personColors();
   root.innerHTML = `
     <header class="page-head"><div><h1>Promotions</h1><p class="muted">Track each candidate against the expectations of their target level.</p></div>
       <div class="actions"><a class="btn" href="#/levels">Edit level framework</a></div></header>
     ${data.length ? `<div class="people-grid wide">${data.map((d) => {
       const s = d.score(d.criteria);
-      return `<a class="card person-card" href="#/people/${d.person.id}/promotion">
+      return `<a class="card person-card who-surface ${colors.get(d.person.id) || ''}" href="#/people/${d.person.id}/promotion">
         <div class="person-card-head"><span class="avatar">${esc(initials(d.person.name))}</span>
           <div><h3>${esc(d.person.name)}</h3><div class="muted small">${esc(store.level(d.person.level_id)?.name || '?')} → <b>${esc(store.levelLabel(d.person.target_level_id))}</b></div></div>
           <div class="big-num right">${s.pct}%</div></div>
@@ -202,5 +203,5 @@ export default async function page(root) {
       </a>`;
     }).join('')}</div>` : `<div class="card">${empty('No promotion candidates yet. Open a person\'s Promotion tab and set a target level.')}</div>`}
     ${others.length ? `<section class="card"><h2>Not currently tracked</h2><ul class="plain rows">${others.map((p) =>
-      `<li><span>${esc(p.name)} <span class="muted">· ${esc(store.levelLabel(p.level_id))}</span></span><a href="#/people/${p.id}/promotion">Set target →</a></li>`).join('')}</ul></section>` : ''}`;
+      `<li class="who-row ${colors.get(p.id)}"><span>${personTag(p.name)} <span class="muted">· ${esc(store.levelLabel(p.level_id))}</span></span><a href="#/people/${p.id}/promotion">Set target →</a></li>`).join('')}</ul></section>` : ''}`;
 }

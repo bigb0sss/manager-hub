@@ -6,7 +6,7 @@ Everything is stored on your machine in `data/manager.db` (SQLite). The only dep
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
-  <img src="docs/screenshots/dashboard.png" alt="Manager Hub dashboard with alerts and upcoming 1:1s">
+  <img src="docs/screenshots/dashboard.png" alt="Manager Hub dashboard">
 </picture>
 
 ## Screenshots
@@ -77,12 +77,13 @@ docker compose down              # stop (data is kept)
 - The port is published on `127.0.0.1:3000` only, so the app is not reachable from your network.
 - Data lives in `./data` and backups in `./backups` on your Mac (bind-mounted), so rebuilding or removing the container never loses data.
 - After changing code, rebuild with `docker compose up -d --build`.
+- The container uses UTC unless you set your time zone in `.env`, e.g. `TZ=Europe/London`, then run `docker compose up -d`. Otherwise "today" changes at midnight UTC.
 - Maintenance commands run inside the container:
   ```bash
   docker compose exec app npm run backup           # -> ./backups
   docker compose exec app npm run reset-password
   ```
-- ngrok runs on your Mac, not in the container: `npm run share`, or simply `ngrok http 3000`. The app detects the tunnel through `host.docker.internal:4040`.
+- ngrok runs on your Mac, not in the container: run `npm run share`. The app detects the tunnel through `host.docker.internal:4040`. Avoid plain `ngrok http 3000`: its inspector records passwords and share links (add `--inspect=false` if you must).
 
 ## Demo data (for QA)
 
@@ -107,7 +108,7 @@ Everything stays editable on the Level framework page.
 
 | Module | What it does |
 |---|---|
-| Dashboard | **Team KPIs** (4/12/26-week range): KPI tiles with trend sparklines (team mood, 1:1 cadence kept, wins logged, goals on track) and charts for mood trend, wins per week, 1:1 cadence by person, days since recognition, promotion readiness, goal health, competency heatmap and workload vs capacity, each with hover tooltips and a table view. Plus "Needs attention" alerts (overdue 1:1s, recognition gaps, low mood, flight risk, overdue actions, review deadlines), upcoming 1:1s, team-at-a-glance, birthdays and work anniversaries |
+| Dashboard | **Scorecard** (1:1 cadence, goals, team capacity, wins, goal health, operating risks, review cycle), **Start here** (the three people who most need you, why, and a next step), a card per person for teams of up to 6, and a **Team signals** table. Flags overdue 1:1s and actions, low mood, flight risk, overload, blocked work, goals off track, recognition gaps, promotion dates and expiring certificates, plus upcoming birthdays, work anniversaries and review deadlines. **Insights** opens the KPI charts (4/12/26-week range), each with hover tooltips and a table view |
 | Team / profiles | Level, tenure, time at level, 10 working-style competencies rated 1–5 (click the dots), working preferences, career aspirations, skills, personal context, flight risk (private) |
 | 1:1s | Running agenda (you **and** your report can add topics), action items with owners and due dates, templates (weekly, career, performance, onboarding, skip-level), mood tracking, shared vs 🔒 private notes |
 | Goals | Team and individual goals, individual goals linked to team goals, delivery vs development, periods, check-ins with history |
@@ -131,6 +132,7 @@ npm run share      # terminal 2: prints the https URL
 - The app detects the tunnel automatically, so share links on profiles and in Settings switch to the HTTPS URL.
 - For a stable URL, claim a free static domain in the ngrok dashboard and run `NGROK_DOMAIN=your-name.ngrok-free.app npm run share`.
 - Stop sharing with Ctrl+C.
+- Every active share link becomes reachable as soon as the tunnel starts. Review them under Settings & sharing first.
 
 **Share links** (`/s/<token>`, one per person, created from their Overview tab) give a report a read-only page with:
 - open agenda topics (they can add topics)
@@ -138,12 +140,12 @@ npm run share      # terminal 2: prints the https URL
 - shared 1:1 notes and shared goals
 - optionally, promotion checklist status
 
-They **never** include private notes, private topics, flight risk, 9-box ratings, the wins log, or evidence notes. You can revoke or regenerate a link at any time.
+They **never** include private notes, private topics, flight risk, 9-box ratings, the wins log, or evidence notes. You can revoke or regenerate a link at any time. Revoking also switches promotion sharing off.
 
 ## Security notes
 
 - The server binds to `127.0.0.1` only. ngrok is the only way in from outside.
-- Password hashed with scrypt; HttpOnly, SameSite=Strict session cookies (Secure over HTTPS); login rate limiting; cross-origin write blocking; strict CSP.
+- Password hashed with scrypt; HttpOnly, SameSite=Strict session cookies (Secure over HTTPS); login rate limiting (5 failures per IPv4 address or IPv6 /64, and 30 across all remote sign-ins, per 15 minutes; sign-in on this computer is never blocked by remote failures); cross-origin write blocking; strict CSP.
 - Changes to people, ratings, promotion status and review cycles are recorded in an audit log.
 - Forgot your password? Run `npm run reset-password`, then set a new one at http://localhost:3000.
 - ⚠️ Check your company's policy on keeping performance data outside official HR systems.

@@ -1,4 +1,5 @@
 // Shared helpers: API client, formatting, and small UI building blocks.
+import { assignPersonColors } from './person-colors.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -143,10 +144,11 @@ export function toast(msg, tone = 'good') {
   setTimeout(() => el.remove(), 3000);
 }
 
-export function confirmDialog(message) {
+export function confirmDialog(message, personId) {
   return new Promise((resolve) => {
     const m = modal({
       title: 'Are you sure?',
+      personId,
       body: `<p>${esc(message)}</p>`,
       actions: `<button class="btn ghost" data-act="cancel">Cancel</button><button class="btn danger" data-act="ok">Delete</button>`,
       onClose: () => resolve(false),
@@ -155,12 +157,15 @@ export function confirmDialog(message) {
   });
 }
 
-export function modal({ title, body, actions = '', wide = false, onClose }) {
+const personInUrl = () => location.hash.match(/^#\/people\/(\d+)/)?.[1];
+
+/** personId: whose color the dialog takes; defaults to the profile being viewed, null for nobody. */
+export function modal({ title, body, actions = '', wide = false, onClose, personId = personInUrl() }) {
   const root = document.getElementById('modal-root');
   const el = document.createElement('div');
   el.className = 'modal-backdrop';
   el.innerHTML = `
-    <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal ${wide ? 'wide' : ''} ${personClass(personId)}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <header><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">✕</button></header>
       <div class="modal-body">${body}</div>
       ${actions ? `<footer>${actions}</footer>` : ''}
@@ -209,10 +214,13 @@ function fieldHtml(f, value) {
  * Generic form dialog. fields: [{name,label,type,options,required,wide,help,default}]
  * onSubmit(data) may be async; throwing shows the error in the dialog.
  */
-export function formModal({ title, fields, values = {}, intro = '', submitLabel = 'Save', onSubmit, onDelete, onMount, wide = true }) {
+export function formModal({ title, fields, values = {}, intro = '', submitLabel = 'Save', onSubmit, onDelete, onMount, wide = true,
+  personId = 'person_id' in values ? values.person_id || null : undefined }) {
+  let who = personId;
   const m = modal({
     title,
     wide,
+    personId,
     body: `${intro}<form class="form-grid" novalidate>${fields.map((f) => fieldHtml(f, values[f.name])).join('')}</form><p class="form-error" hidden></p>`,
     actions: `${onDelete ? '<button class="btn danger ghost left" data-act="delete">Delete</button>' : ''}
       <button class="btn ghost" data-act="cancel">Cancel</button>
@@ -220,6 +228,19 @@ export function formModal({ title, fields, values = {}, intro = '', submitLabel 
   });
   const form = m.el.querySelector('form');
   const errEl = m.el.querySelector('.form-error');
+  const picker = form.querySelector('select[name=person_id]');
+  if (picker) {
+    const paint = () => {
+      who = picker.value || null;
+      const cls = personClass(who).split(' ').filter(Boolean);
+      for (const el of [m.el.querySelector('.modal'), picker]) {
+        el.classList.remove(...[...el.classList].filter((c) => c.startsWith('who')));
+        el.classList.add(...cls, ...(el === picker && cls.length ? ['who-select'] : []));
+      }
+    };
+    picker.addEventListener('change', paint);
+    paint();
+  }
   const collect = () => {
     const data = {};
     for (const f of fields) {
@@ -250,7 +271,7 @@ export function formModal({ title, fields, values = {}, intro = '', submitLabel 
     cancel: () => m.close(),
     save,
     delete: async () => {
-      if (await confirmDialog('This cannot be undone.')) { await onDelete(); m.close(true); }
+      if (await confirmDialog('This cannot be undone.', who)) { await onDelete(); m.close(true); }
     },
   });
   if (onMount) onMount(m.el, form);
@@ -288,3 +309,11 @@ export const store = {
   },
   levelOptions(blank = 'None') { return [['', blank], ...this.levels.map((l) => [l.id, `${l.name}${l.title ? ' · ' + l.title : ''}`])]; },
 };
+
+/** Person id -> color classes, for every view (load the store first). */
+export const personColors = () => assignPersonColors(store.people);
+export const personClass = (id) => (id ? personColors().get(Number(id)) || '' : '');
+
+/** Avatar + name in the person's color: use it wherever a person is named inline. */
+export const personTag = (name, cls = '') =>
+  `<span class="who-tag ${cls}"><span class="avatar xs" aria-hidden="true">${esc(initials(name))}</span><span>${esc(name)}</span></span>`;

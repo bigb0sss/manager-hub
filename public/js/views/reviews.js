@@ -1,4 +1,4 @@
-import { list, post, put, del, esc, bind, formModal, badge, fmtDate, store, empty, LABELS, opts, toast, nl2br, initials, addDays, today } from '../lib.js';
+import { list, post, put, del, esc, bind, formModal, badge, fmtDate, store, empty, LABELS, opts, toast, nl2br, initials, addDays, today, personColors, personTag } from '../lib.js';
 
 // Key = `${performance}${potential}` with 1 = low, 2 = moderate, 3 = high.
 export const BOXES = {
@@ -16,8 +16,8 @@ export const PERF = { 1: 'Low: below expectations for level', 2: 'Moderate: meet
 export const POT = { 1: 'Low: well placed in current scope', 2: 'Moderate: can grow into a bigger role', 3: 'High: ready for much larger scope soon' };
 export const boxOf = (r) => (r && r.performance && r.potential ? BOXES[`${r.performance}${r.potential}`] : null);
 
-function chip(p, r) {
-  return `<span class="chip" draggable="true" data-pid="${p.id}" data-act="rate" title="Drag to place · click to edit">
+function chip(p, r, cls) {
+  return `<span class="chip ${cls}" draggable="true" data-pid="${p.id}" data-act="rate" title="Drag to place · click to edit">
     <span class="avatar xs">${esc(initials(p.name))}</span>${esc(p.name.split(' ')[0])}${r && r.stage ? ` <i class="stage-dot ${r.stage}" title="${esc(LABELS.stage[r.stage])}"></i>` : ''}</span>`;
 }
 
@@ -46,6 +46,7 @@ async function openRatingModal({ cycle, person, rating, onSaved }) {
   const intro = await evidenceHtml(person, cycle);
   formModal({
     title: `${person.name}: ${cycle.name}`,
+    personId: person.id,
     intro,
     fields: [
       { name: 'performance', label: 'Performance', type: 'select', options: [['', 'Not rated'], ...opts(PERF)] },
@@ -117,13 +118,14 @@ export default async function page(root) {
       return;
     }
 
+    const colors = personColors();
     const unplaced = people.filter((p) => !boxOf(ratingOf(p.id)));
     const grid = [3, 2, 1].map((pot) => [1, 2, 3].map((perf) => {
       const b = BOXES[`${perf}${pot}`];
       const inBox = people.filter((p) => { const r = ratingOf(p.id); return r && r.performance === perf && r.potential === pot; });
       return `<div class="box ${b.tone}" data-box="${perf}${pot}">
         <div class="box-name">${b.name}</div>
-        <div class="box-chips">${inBox.map((p) => chip(p, ratingOf(p.id))).join('')}</div>
+        <div class="box-chips">${inBox.map((p) => chip(p, ratingOf(p.id), colors.get(p.id))).join('')}</div>
       </div>`;
     }).join('')).join('');
 
@@ -140,7 +142,7 @@ export default async function page(root) {
         </div>
         <div class="tray" data-box="">
           <div class="small muted">Not placed yet: drag onto the grid</div>
-          <div class="box-chips">${unplaced.map((p) => chip(p, ratingOf(p.id))).join('') || '<span class="muted small">Everyone is placed 🎉</span>'}</div>
+          <div class="box-chips">${unplaced.map((p) => chip(p, ratingOf(p.id), colors.get(p.id))).join('') || '<span class="muted small">Everyone is placed 🎉</span>'}</div>
         </div>
       </div>
 
@@ -151,8 +153,8 @@ export default async function page(root) {
           <tbody>${people.map((p) => {
             const r = ratingOf(p.id);
             const b = boxOf(r);
-            return `<tr>
-              <td><a href="#/people/${p.id}/reviews">${esc(p.name)}</a></td>
+            return `<tr class="who-row ${colors.get(p.id)}">
+              <td><a href="#/people/${p.id}/reviews">${personTag(p.name)}</a></td>
               <td>${b ? badge(b.name, b.tone) : '<span class="muted">—</span>'}</td>
               <td><select data-change="stage" data-pid="${p.id}">${opts(LABELS.stage).map(([k, v]) => `<option value="${k}" ${(r?.stage || 'not_started') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
               <td class="small">${esc((r?.summary || '').slice(0, 120))}${(r?.summary || '').length > 120 ? '…' : ''}</td>

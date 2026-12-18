@@ -1,4 +1,4 @@
-import { get, post, del, esc, bind, toast, copyText, fmtDate } from '../lib.js';
+import { get, post, del, esc, bind, toast, copyText, fmtDate, store, personColors, personTag } from '../lib.js';
 
 const THEMES = [
   ['system', 'System', 'Light or dark, follows your Mac'],
@@ -17,7 +17,8 @@ function applyTheme(t) {
 
 export default async function page(root) {
   async function render() {
-    const [s, audit] = await Promise.all([get('/api/sharing/status'), get('/api/audit')]);
+    const [s, audit] = await Promise.all([get('/api/sharing/status'), get('/api/audit'), store.load()]);
+    const colors = personColors();
     const base = s.tunnel || location.origin;
     root.innerHTML = `
       <header class="page-head"><div><h1>Settings & sharing</h1></div></header>
@@ -51,7 +52,7 @@ export default async function page(root) {
       <section class="card">
         <h2>Active share links</h2>
         ${s.links.length ? `<ul class="plain rows">${s.links.map((l) => `
-          <li><span><a href="#/people/${l.id}">${esc(l.name)}</a> <span class="muted small mono">${esc(base)}/s/${esc(l.share_token.slice(0, 6))}…</span></span>
+          <li class="who-row ${colors.get(l.id) || ''}"><span><a href="#/people/${l.id}">${personTag(l.name)}</a> <span class="muted small mono">${esc(base)}/s/${esc(l.share_token.slice(0, 6))}…</span></span>
             <span class="row-actions"><button class="btn small" data-act="copy" data-text="${esc(base)}/s/${esc(l.share_token)}">Copy link</button>
             <button class="btn small danger ghost" data-act="revoke" data-id="${l.id}">Revoke</button></span></li>`).join('')}</ul>`
           : '<p class="muted">No share links. Create one from a person\'s Overview tab.</p>'}

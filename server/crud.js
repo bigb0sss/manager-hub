@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const { db } = require('./db');
+const { localDate } = require('./dashboard');
 
 // Whitelisted tables and writable columns. Anything not listed here cannot be read or written via the API.
 const TABLES = {
@@ -106,7 +107,7 @@ router.post('/:table', (req, res) => {
   const { table } = req.params;
   const cfg = req.cfg;
   const data = pick(cfg, req.body || {});
-  if (table === 'action_items' && 'done' in data) data.done_at = data.done ? new Date().toISOString().slice(0, 10) : null;
+  if (table === 'action_items' && 'done' in data) data.done_at = data.done ? localDate() : null;
   const cols = Object.keys(data);
   if (!cols.length) return res.status(400).json({ error: 'No data' });
   const vals = cols.map((c) => data[c]);
@@ -132,7 +133,7 @@ router.post('/:table', (req, res) => {
 router.put('/:table/:id', (req, res) => {
   const { table, id } = req.params;
   const data = pick(req.cfg, req.body || {});
-  if (table === 'action_items' && 'done' in data) data.done_at = data.done ? new Date().toISOString().slice(0, 10) : null;
+  if (table === 'action_items' && 'done' in data) data.done_at = data.done ? localDate() : null;
   if (req.cfg.touch) data[req.cfg.touch] = new Date().toISOString();
   const cols = Object.keys(data);
   if (!cols.length) return res.status(400).json({ error: 'No data' });

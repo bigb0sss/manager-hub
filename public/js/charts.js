@@ -1,7 +1,7 @@
 // Small, dependency-free chart kit (SVG + HTML) following the dataviz rules:
 // thin marks, rounded data-ends square at the baseline, hairline solid grid,
 // selective direct labels, hover + keyboard tooltips, and a table view per chart.
-import { esc } from './lib.js';
+import { esc, initials } from './lib.js';
 
 // ---------------------------------------------------------------- tooltip
 let tipEl = null;
@@ -15,8 +15,9 @@ function tip() {
   return tipEl;
 }
 /** rows: [{ value, label, color? }]: values lead, labels follow. Built with textContent. */
-export function showTip(x, y, title, rows) {
+export function showTip(x, y, title, rows, who = '') {
   const t = tip();
+  t.className = `viz-tip ${who}`;
   t.replaceChildren();
   if (title) { const h = document.createElement('div'); h.className = 'viz-tip-title'; h.textContent = title; t.appendChild(h); }
   for (const r of rows) {
@@ -36,6 +37,7 @@ export function showTip(x, y, title, rows) {
 }
 export function hideTip() { if (tipEl) tipEl.style.display = 'none'; }
 
+const whoOf = (el) => [...(el.closest('.who')?.classList || [])].filter((c) => c.startsWith('who')).join(' ');
 /** Elements with data-tip='{"t":"title","r":[{"value":..,"label":..,"color":..}]}' get hover + focus tooltips. */
 let tipsBound = false;
 export function bindTips() {
@@ -45,13 +47,13 @@ export function bindTips() {
   document.addEventListener('pointermove', (e) => {
     const el = e.target.closest && e.target.closest('[data-tip]');
     if (!el) { if (!e.target.closest || !e.target.closest('.viz-x')) hideTip(); return; }
-    const d = read(el); if (d) showTip(e.clientX, e.clientY, d.t, d.r);
+    const d = read(el); if (d) showTip(e.clientX, e.clientY, d.t, d.r, whoOf(el));
   });
   document.addEventListener('focusin', (e) => {
     const el = e.target.closest && e.target.closest('[data-tip]');
     if (!el) return;
     const d = read(el); const b = el.getBoundingClientRect();
-    if (d) showTip(b.left + b.width / 2, b.top, d.t, d.r);
+    if (d) showTip(b.left + b.width / 2, b.top, d.t, d.r, whoOf(el));
   });
   document.addEventListener('focusout', hideTip);
   document.addEventListener('scroll', hideTip, true);
@@ -61,6 +63,8 @@ export const tipAttr = (title, rows) => `data-tip="${esc(JSON.stringify({ t: tit
 // ---------------------------------------------------------------- helpers
 const fmtWeek = (s) => new Date(s + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 export { fmtWeek };
+// Identity sits beside the mark; the mark's own color keeps meaning status or magnitude.
+const avatar = (r) => (r.who ? `<span class="avatar xs" aria-hidden="true">${esc(initials(r.name))}</span>` : '');
 function niceMax(v) {
   if (v <= 4) return 4;
   const pow = 10 ** Math.floor(Math.log10(v));
@@ -156,7 +160,7 @@ export function columnChart(el, { points, label }) {
 
 // ---------------------------------------------------------------- horizontal bars (HTML)
 /**
- * rows: [{ name, href, value (number|null), figure, color, status?: 'warn'|'bad', tip }]
+ * rows: [{ name, who (color classes), href, value (number|null), figure, color, status?: 'warn'|'bad', tip }]
  * ref: { value, label }: dashed reference line across the full plot height.
  */
 export function barList(el, { rows, max, ref, label }) {
@@ -164,8 +168,8 @@ export function barList(el, { rows, max, ref, label }) {
   const icon = { warn: '⚠', bad: '⚠' };
   el.innerHTML = `<div class="barlist" role="list" aria-label="${esc(label)}">
     ${ref ? `<div class="barlist-ref" aria-hidden="true"><div class="ref-col"><div class="ref-line" style="left:${pct(ref.value)}%"><span>${esc(ref.label)}</span></div></div></div>` : ''}
-    ${rows.map((r) => `<div class="bl-row" role="listitem" ${tipAttr(r.name, r.tip)}>
-      <a class="bl-name" href="${r.href}">${esc(r.name)}</a>
+    ${rows.map((r) => `<div class="bl-row ${r.who || ''}" role="listitem" ${tipAttr(r.name, r.tip)}>
+      <a class="bl-name" href="${r.href}">${avatar(r)}<span class="bl-text">${esc(r.name)}</span></a>
       <div class="bl-track">${r.value == null ? '' : `<span class="bl-bar" style="width:${pct(r.value)}%;background:${r.color}"></span>`}</div>
       <span class="bl-fig ${r.status || ''}">${r.status ? `<span aria-hidden="true">${icon[r.status]}</span> ` : ''}${esc(r.figure)}</span>
     </div>`).join('')}
@@ -178,8 +182,8 @@ export function segmentedList(el, { rows, legend, label }) {
   el.innerHTML = `${legendHtml(legend)}<div class="seglist" role="list" aria-label="${esc(label)}">
     ${rows.map((r) => {
       const total = r.parts.reduce((s, p) => s + p.value, 0) || 1;
-      return `<div class="sl-row" role="listitem" ${tipAttr(r.name, r.tip)}>
-        <a class="bl-name" href="${r.href}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</a>
+      return `<div class="sl-row ${r.who || ''}" role="listitem" ${tipAttr(r.name, r.tip)}>
+        <a class="bl-name" href="${r.href}">${avatar(r)}<span class="bl-text">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></a>
         <div class="seg thin">${r.parts.filter((p) => p.value > 0).map((p) => `<span style="flex:${p.value / total};background:${p.color}"></span>`).join('')}</div>
         <span class="bl-fig">${esc(r.figure)}</span>
       </div>`;
@@ -209,7 +213,7 @@ export function heatmap(el, { rows, cols, ramp, inks, label }) {
     <tbody>${rows.map((r) => {
       const vals = r.cells.filter((v) => v != null);
       const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '–';
-      return `<tr><th scope="row"><a href="${r.href}">${esc(r.name)}</a></th>
+      return `<tr class="${r.who || ''}"><th scope="row"><a class="who-tag" href="${r.href}">${avatar(r)}<span>${esc(r.name)}</span></a></th>
         ${r.cells.map((v, i) => `<td ${tipAttr(r.name, [{ value: v == null ? 'Not rated' : `${v} / 5`, label: cols[i].full }])}
           style="${v == null ? '' : `background:${ramp[v - 1]};color:${inks[v - 1]}`}" class="${v == null ? 'na' : ''}">${v ?? '–'}</td>`).join('')}
         <td class="avg">${avg}</td></tr>`;
@@ -218,7 +222,9 @@ export function heatmap(el, { rows, cols, ramp, inks, label }) {
 }
 
 // ---------------------------------------------------------------- table view
-export function tableHtml(headers, rows) {
+/** who: optional color classes, one per row, when the first column is a person. */
+export function tableHtml(headers, rows, who = []) {
   return `<div class="table-wrap"><table class="viz-table"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${rows.map((r, n) => `<tr class="${who[n] ? `who-row ${who[n]}` : ''}">${r.map((c, i) =>
+      `<td>${i === 0 && who[n] ? `<span class="who-tag"><span class="avatar xs" aria-hidden="true">${esc(initials(String(c).replace(/ \(demo\)/g, '')))}</span><span>${esc(c)}</span></span>` : esc(c ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }

@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('crypto');
+const net = require('net');
 const express = require('express');
 const { db, getSetting, setSetting } = require('./db');
 
@@ -64,20 +65,47 @@ function isLocalRequest(req) {
   return trusted(ra, 0) && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'];
 }
 
-// Simple in-memory brute-force protection for the login endpoint.
-const failures = new Map();
+// In-memory brute-force protection for the login endpoint.
 const WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILURES = 5;
-function isLocked(ip) {
-  const f = failures.get(ip);
-  if (!f) return false;
-  if (Date.now() - f.first > WINDOW_MS) { failures.delete(ip); return false; }
-  return f.count >= MAX_FAILURES;
+const MAX_FAILURES = 5; // per network
+const MAX_REMOTE_FAILURES = 30; // all networks together; never applies to sign-in on this computer
+const ALL_REMOTE = 'remote:*';
+const failures = new Map();
+
+/** An IPv4 address, or the /64 of an IPv6 one: a single IPv6 host can use any address in its /64. */
+function network(ip) {
+  const addr = String(ip || '').split('%')[0].toLowerCase();
+  if (!net.isIPv6(addr)) return addr;
+  const v4 = addr.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (v4) return v4[1];
+  const [head, tail] = addr.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  // An IPv4 ending stands for two groups
+  const used = left.length + right.length + (addr.includes('.') ? 1 : 0);
+  const groups = tail === undefined ? left : [...left, ...Array(8 - used).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
 }
-function recordFailure(ip) {
-  const f = failures.get(ip);
-  if (!f || Date.now() - f.first > WINDOW_MS) failures.set(ip, { count: 1, first: Date.now() });
-  else f.count++;
+
+function loginKey(req) {
+  return `${isLocalRequest(req) ? 'local' : 'remote'}:${network(req.ip)}`;
+}
+function failureCount(key) {
+  const f = failures.get(key);
+  return f && Date.now() - f.first <= WINDOW_MS ? f.count : 0;
+}
+function isLocked(key) {
+  if (failureCount(key) >= MAX_FAILURES) return true;
+  return key.startsWith('remote:') && failureCount(ALL_REMOTE) >= MAX_REMOTE_FAILURES;
+}
+function recordFailure(key) {
+  const now = Date.now();
+  for (const [k, f] of failures) if (now - f.first > WINDOW_MS) failures.delete(k);
+  for (const k of key.startsWith('remote:') ? [key, ALL_REMOTE] : [key]) {
+    const f = failures.get(k);
+    if (f) f.count++;
+    else failures.set(k, { count: 1, first: now });
+  }
 }
 
 function requireAuth(req, res, next) {
@@ -102,14 +130,15 @@ router.post('/setup', (req, res) => {
 });
 
 router.post('/login', (req, res) => {
-  const ip = req.ip;
-  if (isLocked(ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-  const ok = verifyPassword(String(req.body.password || ''), getSetting('password_hash'));
+  const key = loginKey(req);
+  if (isLocked(key)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+  const password = req.body?.password;
+  const ok = typeof password === 'string' && verifyPassword(password, getSetting('password_hash'));
   if (!ok) {
-    recordFailure(ip);
+    recordFailure(key);
     return res.status(401).json({ error: 'Wrong password' });
   }
-  failures.delete(ip);
+  failures.delete(key);
   createSession(req, res);
   res.json({ ok: true });
 });

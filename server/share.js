@@ -7,6 +7,8 @@
 const crypto = require('crypto');
 const express = require('express');
 const { db } = require('./db');
+const { localDate, addDays } = require('./dashboard');
+const { assignPersonColors } = require('../public/js/person-colors.mjs');
 
 const router = express.Router();
 
@@ -29,7 +31,7 @@ router.get('/:token', (req, res) => {
 
   const topics = db.prepare('SELECT id, text, added_by, created_at FROM topics WHERE person_id = ? AND discussed = 0 AND private = 0 ORDER BY id').all(p.id);
   const actions = db.prepare(`SELECT id, text, owner, due_date, done, done_at FROM action_items
-    WHERE person_id = ? AND (done = 0 OR done_at >= date('now', '-30 days')) ORDER BY done, due_date IS NULL, due_date`).all(p.id);
+    WHERE person_id = ? AND (done = 0 OR done_at >= ?) ORDER BY done, due_date IS NULL, due_date`).all(p.id, addDays(localDate(), -30));
   const meetings = db.prepare(`SELECT id, date, shared_notes FROM one_on_ones WHERE person_id = ? AND shared_notes IS NOT NULL AND shared_notes != ''
     ORDER BY date DESC LIMIT 10`).all(p.id);
   const goals = db.prepare(`SELECT id, person_id, parent_id, title, description, kind, period, status, progress, due_date FROM goals
@@ -44,8 +46,10 @@ router.get('/:token', (req, res) => {
     };
   }
 
+  // Same color the manager sees. Only this person's class names leave the server.
+  const color = assignPersonColors(db.prepare('SELECT id, archived FROM people').all()).get(p.id);
   res.json({
-    person: { name: p.name, title: p.title, level, target_level: target },
+    person: { name: p.name, title: p.title, color, level, target_level: target },
     topics, actions, meetings, goals, promo,
   });
 });
@@ -62,8 +66,8 @@ router.post('/:token/topics', (req, res) => {
 // The report may tick off action items they own.
 router.put('/:token/actions/:id', (req, res) => {
   const done = req.body && req.body.done ? 1 : 0;
-  const info = db.prepare(`UPDATE action_items SET done = ?, done_at = CASE WHEN ? = 1 THEN date('now') ELSE NULL END
-    WHERE id = ? AND person_id = ? AND owner = 'them'`).run(done, done, req.params.id, req.person.id);
+  const info = db.prepare(`UPDATE action_items SET done = ?, done_at = CASE WHEN ? = 1 THEN ? ELSE NULL END
+    WHERE id = ? AND person_id = ? AND owner = 'them'`).run(done, done, localDate(), req.params.id, req.person.id);
   if (!info.changes) return res.status(404).json({ error: 'Not found' });
   res.json({ ok: true });
 });
@@ -72,12 +76,14 @@ router.put('/:token/actions/:id', (req, res) => {
 const manage = express.Router();
 manage.post('/people/:id/share', (req, res) => {
   const token = crypto.randomBytes(24).toString('base64url');
-  const info = db.prepare('UPDATE people SET share_token = ? WHERE id = ?').run(token, req.params.id);
+  // A brand-new link starts without the promotion checklist; regenerating keeps the current choice.
+  const info = db.prepare(`UPDATE people SET share_promo = CASE WHEN share_token IS NULL THEN 0 ELSE share_promo END,
+    share_token = ? WHERE id = ?`).run(token, req.params.id);
   if (!info.changes) return res.status(404).json({ error: 'Not found' });
   res.json({ token });
 });
 manage.delete('/people/:id/share', (req, res) => {
-  db.prepare('UPDATE people SET share_token = NULL WHERE id = ?').run(req.params.id);
+  db.prepare('UPDATE people SET share_token = NULL, share_promo = 0 WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
 

@@ -1,5 +1,5 @@
 // Dashboard "Team KPIs" section: range filter, KPI tiles, and charts (each with a table view).
-import { get, esc, bind } from '../lib.js';
+import { get, esc, bind, personClass } from '../lib.js';
 import { COMPETENCIES } from '../lib.js';
 import { lineChart, columnChart, barList, segmentedList, tallSegmented, heatmap, sparkline, tableHtml, bindTips, fmtWeek, hideTip } from '../charts.js';
 
@@ -69,12 +69,12 @@ export async function renderKpis(host) {
         label: '1:1 cadence adherence by person', max: 100, ref: { value: 80, label: 'Target 80%' },
         rows: d.adherence.map((a) => {
           const status = a.pct < 50 ? 'bad' : a.pct < 80 ? 'warn' : null;
-          return { name: first(a.name), href: `${person(a.id)}/one-on-ones`, value: a.pct, figure: `${a.pct}%`, status,
+          return { name: first(a.name), who: personClass(a.id), href: `${person(a.id)}/one-on-ones`, value: a.pct, figure: `${a.pct}%`, status,
             color: status === 'bad' ? C.bad : status === 'warn' ? C.warn : C.series,
             tip: [{ value: `${a.pct}%`, label: 'of expected 1:1s held' }, { value: `${a.held} / ${a.expected}`, label: `held / expected (every ${a.cadence}d)` }] };
         }),
       }),
-      table: (d) => [['Person', 'Held', 'Expected', 'Adherence', 'Counting since'], d.adherence.map((a) => [a.name, a.held, a.expected, `${a.pct}%`, a.since])],
+      table: (d) => [['Person', 'Held', 'Expected', 'Adherence', 'Counting since'], d.adherence.map((a) => [a.name, a.held, a.expected, `${a.pct}%`, a.since]), d.adherence],
     },
     recognition: {
       draw: (el, d) => {
@@ -84,13 +84,13 @@ export async function renderKpis(host) {
           label: 'Days since public recognition', max, ref: { value: target, label: `${target / 7}-week target` },
           rows: [...d.recognition].sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9)).map((r) => {
             const over = r.days == null || r.days > target;
-            return { name: first(r.name), href: `${person(r.id)}/feedback`, value: r.days, color: over ? C.warn : C.series,
+            return { name: first(r.name), who: personClass(r.id), href: `${person(r.id)}/feedback`, value: r.days, color: over ? C.warn : C.series,
               status: over ? 'warn' : null, figure: r.days == null ? 'never' : `${r.days}d`,
               tip: [{ value: r.days == null ? 'Never' : `${r.days} days`, label: 'since last public recognition' }] };
           }),
         });
       },
-      table: (d) => [['Person', 'Last recognized', 'Days since'], d.recognition.map((r) => [r.name, r.last || 'never', r.days ?? '—'])],
+      table: (d) => [['Person', 'Last recognized', 'Days since'], d.recognition.map((r) => [r.name, r.last || 'never', r.days ?? '—']), d.recognition],
     },
     promo: {
       draw: (el, d) => {
@@ -100,14 +100,14 @@ export async function renderKpis(host) {
           legend: [{ name: 'Demonstrating', color: C.good }, { name: 'Developing', color: C.warn }, { name: 'Not started', color: C.neutral }],
           rows: d.promotion.map((p) => {
             const pct = p.total ? Math.round((p.demonstrating / p.total) * 100) : 0;
-            return { name: first(p.name), sub: `→ ${p.target}${p.target_title ? ' · ' + p.target_title : ''}`, href: `${person(p.id)}/promotion`, figure: `${pct}%`,
+            return { name: first(p.name), who: personClass(p.id), sub: `→ ${p.target}${p.target_title ? ' · ' + p.target_title : ''}`, href: `${person(p.id)}/promotion`, figure: `${pct}%`,
               parts: [{ value: p.demonstrating, color: C.good }, { value: p.developing, color: C.warn }, { value: p.not_started, color: C.neutral }],
               tip: [{ value: `${pct}%`, label: 'ready' }, { value: String(p.demonstrating), label: 'demonstrating', color: C.good },
                 { value: String(p.developing), label: 'developing', color: C.warn }, { value: String(p.not_started), label: 'not started', color: C.neutral }] };
           }),
         });
       },
-      table: (d) => [['Person', 'Target', 'Demonstrating', 'Developing', 'Not started', 'Ready'], d.promotion.map((p) => [p.name, p.target, p.demonstrating, p.developing, p.not_started, `${p.total ? Math.round((p.demonstrating / p.total) * 100) : 0}%`])],
+      table: (d) => [['Person', 'Target', 'Demonstrating', 'Developing', 'Not started', 'Ready'], d.promotion.map((p) => [p.name, p.target, p.demonstrating, p.developing, p.not_started, `${p.total ? Math.round((p.demonstrating / p.total) * 100) : 0}%`]), d.promotion],
     },
     goals: {
       draw: (el, d) => {
@@ -132,9 +132,9 @@ export async function renderKpis(host) {
       draw: (el, d) => heatmap(el, {
         label: 'Competency ratings by person', ramp: HEAT, inks: HEAT_INK,
         cols: COMPETENCIES.map(([key, full]) => ({ key, full, short: SHORT[key] })),
-        rows: d.competencies.map((p) => ({ name: first(p.name), href: person(p.id), cells: COMPETENCIES.map(([k]) => p.scores[k]) })),
+        rows: d.competencies.map((p) => ({ name: first(p.name), who: personClass(p.id), href: person(p.id), cells: COMPETENCIES.map(([k]) => p.scores[k]) })),
       }),
-      table: (d) => [['Person', ...COMPETENCIES.map(([, l]) => l)], d.competencies.map((p) => [p.name, ...COMPETENCIES.map(([k]) => p.scores[k] ?? '—')])],
+      table: (d) => [['Person', ...COMPETENCIES.map(([, l]) => l)], d.competencies.map((p) => [p.name, ...COMPETENCIES.map(([k]) => p.scores[k] ?? '—')]), d.competencies],
     },
     workload: {
       draw: (el, d) => {
@@ -143,13 +143,13 @@ export async function renderKpis(host) {
           label: 'Open work vs capacity', max: Math.max(cap * 1.3, ...d.workload.map((w) => w.points)), ref: { value: cap, label: `Capacity ${cap} pts` },
           rows: d.workload.map((w) => {
             const status = w.points > cap ? 'bad' : w.points >= cap * 0.8 ? 'warn' : null;
-            return { name: first(w.name), href: `${person(w.id)}/work`, value: w.points, figure: `${w.points} pts`, status,
+            return { name: first(w.name), who: personClass(w.id), href: `${person(w.id)}/work`, value: w.points, figure: `${w.points} pts`, status,
               color: status === 'bad' ? C.bad : status === 'warn' ? C.warn : C.series,
               tip: [{ value: `${w.points} pts`, label: 'open effort' }, { value: String(w.items), label: 'open items' }, ...(w.blocked ? [{ value: String(w.blocked), label: 'blocked' }] : [])] };
           }),
         });
       },
-      table: (d) => [['Person', 'Open points', 'Open items', 'Blocked'], d.workload.map((w) => [w.name, w.points, w.items, w.blocked])],
+      table: (d) => [['Person', 'Open points', 'Open items', 'Blocked'], d.workload.map((w) => [w.name, w.points, w.items, w.blocked]), d.workload],
     },
   };
 
@@ -199,7 +199,7 @@ export async function renderKpis(host) {
       const chartEl = content.querySelector(`[data-chart="${id}"]`);
       const tableEl = content.querySelector(`[data-table="${id}"]`);
       const showTable = tableEl.hidden;
-      if (showTable) { const [h, rows] = charts[id].table(state.data); tableEl.innerHTML = tableHtml(h, rows); }
+      if (showTable) { const [h, rows, people = []] = charts[id].table(state.data); tableEl.innerHTML = tableHtml(h, rows, people.map((p) => personClass(p.id))); }
       tableEl.hidden = !showTable; chartEl.hidden = showTable;
       b.textContent = showTable ? 'Chart' : 'Table';
       b.setAttribute('aria-pressed', String(showTable));

@@ -1,4 +1,4 @@
-import { get, post, esc, store, toast, bind, initials } from './lib.js';
+import { get, post, esc, store, toast, bind, initials, personColors } from './lib.js';
 import dashboard from './views/dashboard.js';
 import team from './views/team.js';
 import person from './views/person.js';
@@ -89,8 +89,9 @@ async function refreshSidebar() {
   const el = document.getElementById('side-people');
   if (!el) return;
   const people = store.active();
+  const colors = personColors();
   el.innerHTML = people.length
-    ? people.map((p) => `<a href="#/people/${p.id}" data-nav="#/people/${p.id}"><span class="avatar sm">${esc(initials(p.name))}</span>${esc(p.name)}</a>`).join('')
+    ? people.map((p) => `<a class="${colors.get(p.id)}" href="#/people/${p.id}" data-nav="#/people/${p.id}"><span class="avatar sm">${esc(initials(p.name))}</span>${esc(p.name)}</a>`).join('')
     : '<a href="#/team" class="muted">+ Add your team</a>';
   highlightNav();
 }

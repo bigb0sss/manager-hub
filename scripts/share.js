@@ -28,11 +28,12 @@ if (which.status !== 0) {
       process.exit(1);
     }
   } catch {
-    console.error(`\n  The app is not running on port ${port}. Start it first with:  npm start\n`);
+    console.error(`\n  The app is not running on port ${port}. Start it first with:  docker compose up -d   (or npm start)\n`);
     process.exit(1);
   }
 
-  const args = ['http', `127.0.0.1:${port}`];
+  // The inspector would keep request bodies (passwords) and URLs (share tokens).
+  const args = ['http', `127.0.0.1:${port}`, '--inspect=false'];
   if (process.env.NGROK_DOMAIN) args.push(`--url=${process.env.NGROK_DOMAIN}`);
   console.log('\n  Starting ngrok… the HTTPS URL appears below (and on the Settings page of the app).');
   console.log('  Everything except /s/<share-link> pages requires your password.');

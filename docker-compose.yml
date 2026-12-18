@@ -6,14 +6,18 @@ services:
     restart: unless-stopped
     ports:
       # Published on the host's loopback only: not reachable from your network.
-      # Share externally with ngrok on the host:  ngrok http 3000  (or npm run share)
+      # Share externally with ngrok on the host:  npm run share
+      # If you change the host port, also set NGROK_TARGET_PORT below to that port.
       - "127.0.0.1:3000:3000"
     environment:
+      # Your time zone, so "today" changes at your midnight. Set it in .env, e.g. TZ=Europe/London
+      TZ: "${TZ:-UTC}"
       # Host traffic reaches the container via Docker's bridge gateway (a private IP),
       # so trust it as "this machine" for X-Forwarded-* (ngrok) and first-time setup.
       TRUST_PROXY: "loopback,uniquelocal"
       # Detect an ngrok agent running on the host (Docker Desktop)
       NGROK_API_URL: "http://host.docker.internal:4040"
+      NGROK_TARGET_PORT: "3000"
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups

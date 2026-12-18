@@ -1,4 +1,4 @@
-import { get, put, post, del, esc, store, bind, formModal, badge, duration, fmtDate, nl2br, LABELS, opts, copyText, toast, confirmDialog, initials, peopleChanged, COMPETENCIES, SCALE, parseCompetencies, relDays } from '../lib.js';
+import { get, put, post, del, esc, store, bind, formModal, badge, duration, fmtDate, nl2br, LABELS, opts, copyText, toast, confirmDialog, initials, peopleChanged, personClass, COMPETENCIES, SCALE, parseCompetencies, relDays, today } from '../lib.js';
 import { oneOnOnePanel } from './oneonones.js';
 import { goalsPanel } from './goals.js';
 import { feedbackPanel } from './feedback.js';
@@ -53,8 +53,9 @@ export default async function render(root, { args }) {
   await store.load();
   const p = await get(`/api/people/${id}`);
 
+  root.className = `view person-scope ${personClass(id)}`;
   root.innerHTML = `
-    <header class="page-head person-head">
+    <header class="page-head person-head who-surface">
       <div class="person-title">
         <span class="avatar lg">${esc(initials(p.name))}</span>
         <div>
@@ -184,7 +185,7 @@ async function overview(el, p, rerender) {
       if (comps[key] === value) delete comps[key]; // click the current rating again to clear it
       else comps[key] = value;
       p.competencies = JSON.stringify(comps);
-      p.competencies_updated_at = new Date().toISOString().slice(0, 10);
+      p.competencies_updated_at = today();
       await put(`/api/people/${p.id}`, { competencies: p.competencies, competencies_updated_at: p.competencies_updated_at });
       el.querySelector('.competencies').outerHTML = competencyHtml(p);
     },

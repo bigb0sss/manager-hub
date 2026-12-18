@@ -7,6 +7,7 @@ const crud = require('./crud');
 const share = require('./share');
 const { buildDashboard, localDate } = require('./dashboard');
 const { buildKpis } = require('./kpis');
+const { findTunnel } = require('./ngrok');
 
 const PORT = Number(process.env.PORT) || 3000;
 // Bind to loopback only. ngrok connects from this machine, so tunnelling still works.
@@ -18,7 +19,8 @@ app.disable('x-powered-by');
 // Honour X-Forwarded-* only from the local ngrok agent. In Docker, host traffic arrives via the
 // bridge gateway, so docker-compose sets TRUST_PROXY=loopback,uniquelocal.
 app.set('trust proxy', (process.env.TRUST_PROXY || 'loopback').split(',').map((s) => s.trim()));
-const NGROK_API = process.env.NGROK_API_URL || 'http://127.0.0.1:4040';
+// The port ngrok forwards to: differs from PORT only if Docker publishes the app on another host port.
+const NGROK_TARGET_PORT = Number(process.env.NGROK_TARGET_PORT) || PORT;
 
 app.use((req, res, next) => {
   res.set({
@@ -61,14 +63,7 @@ app.get('/api/kpis', (req, res) => {
 });
 
 app.get('/api/sharing/status', async (req, res) => {
-  // Detect a running ngrok agent through its local inspection API.
-  let tunnel = null;
-  try {
-    const r = await fetch(`${NGROK_API}/api/tunnels`, { signal: AbortSignal.timeout(800) });
-    const data = await r.json();
-    const t = (data.tunnels || []).find((x) => x.public_url && x.public_url.startsWith('https://'));
-    if (t) tunnel = t.public_url;
-  } catch { /* ngrok not running */ }
+  const tunnel = await findTunnel(NGROK_TARGET_PORT);
   const links = db.prepare('SELECT id, name, share_token, share_promo FROM people WHERE share_token IS NOT NULL ORDER BY name').all();
   res.json({ tunnel, links, local: auth.isLocalRequest(req) });
 });
